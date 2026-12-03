@@ -52,6 +52,8 @@ export interface NeedsAttention {
   stuckPendingBookings: AttentionStuckBooking[]
   flaggedReviews: AttentionFlaggedReview[]
   stuckInProgress?: { id: string; workerId: string; hoursOverdue: number }[]
+  /** EXPIRED / REJECTED bookings waiting for an admin to assign a worker or cancel (never reassigned automatically). */
+  needsAssignment?: { total: number; oldestHours: number }
 }
 
 export type PlatformEventType =

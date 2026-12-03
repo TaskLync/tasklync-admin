@@ -18,6 +18,7 @@ export const STATUS_TONE: Record<BookingStatus, BadgeTone> = {
   REFUNDED: 'neutral',
   RESOLVED: 'neutral',
   CANCELLED: 'neutral',
+  EXPIRED: 'danger',
 }
 
 export const PAYMENT_TONE: Record<PaymentStatus, BadgeTone> = {
@@ -58,10 +59,12 @@ export type StuckLevel = 'ok' | 'amber' | 'red'
 type StuckInput = Pick<
   BookingListItem,
   'status' | 'createdAt' | 'updatedAt' | 'scheduledAt' | 'startedAt' | 'durationHours'
->
+> & { expiresAt?: string | null }
 
 /**
- * PENDING              amber 20 min / red 30 min since created (auto-cancel is at 30)
+ * PENDING              amber in the last third of the worker's response window / red once the deadline
+ *                      has passed (the window length is a booking-service setting; it follows expires_at)
+ * EXPIRED / REJECTED   amber at once / red after 1 h without an admin decision
  * ACCEPTED             amber 30 min / red 2 h past the scheduled start
  * IN_PROGRESS          amber 1 h / red 3 h past the expected end
  * COMPLETED_BY_WORKER  amber 12 h / red 24 h waiting for the customer
@@ -71,8 +74,16 @@ export function stuckLevel(b: StuckInput, now: number = Date.now()): StuckLevel 
 
   switch (b.status) {
     case 'PENDING': {
-      const m = minsSince(b.createdAt)
-      return m >= 30 ? 'red' : m >= 20 ? 'amber' : 'ok'
+      if (!b.expiresAt) return 'ok'
+      const deadline = new Date(b.expiresAt).getTime()
+      const windowMs = Math.max(deadline - new Date(b.createdAt).getTime(), 1)
+      const leftMs = deadline - now
+      return leftMs <= 0 ? 'red' : leftMs <= windowMs / 3 ? 'amber' : 'ok'
+    }
+    case 'EXPIRED':
+    case 'REJECTED': {
+      // Nobody will pick this up unless an admin does: always visible, red after an hour.
+      return minsSince(b.updatedAt) >= 60 ? 'red' : 'amber'
     }
     case 'ACCEPTED': {
       const late = minsSince(b.scheduledAt)

@@ -71,7 +71,7 @@ export const FROM_SQL = `
 export const LIST_COLUMNS_SQL = `
   b.id, b.status::text AS status, b.category_id, c.name AS category_name,
   b.estimated_total, b.currency, b.is_urgent, b.duration_hours,
-  b.scheduled_at, b.created_at, b.updated_at, b.started_at,
+  b.scheduled_at, b.created_at, b.updated_at, b.started_at, b.expires_at,
   u.id AS user_id, u.name AS user_name, u.phone AS user_phone,
   w.id AS worker_id, w.name AS worker_name, w.phone AS worker_phone,
   ${CITY_SQL} AS city,
@@ -80,6 +80,8 @@ export const LIST_COLUMNS_SQL = `
 `
 
 export const BOARD_COLUMN_SQL = `(CASE b.status::text
+  WHEN 'EXPIRED'             THEN 'needs_assignment'
+  WHEN 'REJECTED'            THEN 'needs_assignment'
   WHEN 'PENDING'             THEN 'pending'
   WHEN 'ACCEPTED'            THEN 'accepted'
   WHEN 'IN_PROGRESS'         THEN 'in_progress'
@@ -193,6 +195,7 @@ export function mapBookingRow(r: any): BookingListItem {
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     startedAt: r.started_at,
+    expiresAt: r.expires_at,
     paymentStatus: r.payment_status,
     hasDispute: r.has_dispute,
   }

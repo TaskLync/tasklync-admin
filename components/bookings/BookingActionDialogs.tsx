@@ -7,14 +7,13 @@ import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { Input } from '@/components/ui/Input'
 import {
+  NEEDS_ASSIGNMENT,
   OVERRIDE_TARGETS,
   STATUS_LABEL,
   standardRefundPercent,
   type BookingStatus,
 } from '@/lib/booking-constants'
 import { bookingActions, useReassignCandidates } from '@/hooks/useBookings'
-import { PRESENCE_LABEL, PRESENCE_TONE } from '@/components/workers/worker-ui'
-import type { WorkerPresence } from '@/types/worker'
 import type { BookingDetail } from '@/types/booking'
 import { formatPkr } from './booking-ui'
 
@@ -297,79 +296,140 @@ export function ReassignDialog({ open, booking, onClose, onDone }: DialogProps) 
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
   const [reason, setReason] = useState('')
+  const [confirming, setConfirming] = useState(false)
+  // One key per dialog opening: a double click or a retried request is applied once by booking-service.
+  const [requestKey, setRequestKey] = useState('')
   const debounced = useDebounced(query, 300)
-  const { candidates, isLoading } = useReassignCandidates(booking.id, debounced, open)
-  const { submitting, error, run } = useSubmit(onDone, onClose)
+  const { candidates, isLoading, error: listError } = useReassignCandidates(booking.id, debounced, open)
+  const { submitting, error, run, setError } = useSubmit(onDone, onClose)
+
+  useEffect(() => {
+    if (open) {
+      setRequestKey(`rk-${crypto.randomUUID()}`)
+      setConfirming(false)
+      setSelected(null)
+      setError(null)
+    }
+  }, [open, setError])
 
   if (!open) return null
 
+  const chosen = candidates.find((c) => c.id === selected) ?? null
+  const needsAssignment = NEEDS_ASSIGNMENT.includes(booking.status)
+
   return (
     <Modal
-      title="Reassign to another worker"
-      description="Creates a new pending booking for the new worker at the same quoted price and cancels this one with no penalty. The new worker has 30 minutes to accept."
+      title={confirming ? 'Confirm reassignment' : 'Assign another worker'}
+      description={
+        confirming
+          ? undefined
+          : `${needsAssignment ? 'The current worker did not take this job. ' : ''}The same booking (price, address and payment unchanged) is offered to the worker you pick, who then has the normal response window to accept. Nothing is reassigned automatically.`
+      }
       error={error}
       submitting={submitting}
-      submitLabel="Reassign booking"
-      submitDisabled={!selected || !reason.trim()}
+      submitLabel={confirming ? 'Confirm and assign' : 'Review'}
+      submitDisabled={!chosen || reason.trim().length < 3}
       destructive={false}
-      onSubmit={() =>
+      onSubmit={() => {
+        if (!confirming) {
+          setConfirming(true)
+          return
+        }
         run(() =>
-          bookingActions.reassign(booking.id, { newWorkerId: selected as string, reason: reason.trim() })
+          bookingActions.reassign(booking.id, {
+            newWorkerId: chosen!.id,
+            reason: reason.trim(),
+            expectedWorkerId: booking.worker.id ?? '',
+            requestKey,
+          })
         )
-      }
+      }}
       onClose={onClose}
     >
-      <div>
-        <label className="mb-1 block text-xs font-medium text-gray-700">
-          Find a worker (verified, free at this time, same category)
-        </label>
-        <Input
-          placeholder="Search by name or phone"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </div>
-
-      <div className="max-h-56 overflow-y-auto rounded-md border border-gray-200">
-        {isLoading && candidates.length === 0 ? (
-          <div className="flex flex-col gap-2 p-2">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-10 animate-pulse rounded bg-gray-100" />
-            ))}
-          </div>
-        ) : candidates.length === 0 ? (
-          <p className="p-4 text-center text-sm text-gray-400">No available workers match.</p>
-        ) : (
-          candidates.map((c) => (
-            <label
-              key={c.id}
-              className={`flex cursor-pointer items-center gap-2 border-b border-gray-100 p-2.5 text-sm last:border-0 ${
-                selected === c.id ? 'bg-[#1F6F5F]/5' : 'hover:bg-gray-50'
-              }`}
-            >
-              <input
-                type="radio"
-                name="reassign-worker"
-                className="accent-[#1F6F5F]"
-                checked={selected === c.id}
-                onChange={() => setSelected(c.id)}
-              />
-              <span className="min-w-0 flex-1">
-                <span className="font-medium text-gray-900">{c.name ?? 'Unnamed'}</span>
-                <span className="block text-xs text-gray-400">
-                  {c.totalReviews > 0 ? `★ ${c.avgRating.toFixed(1)} (${c.totalReviews})` : 'No reviews'}
-                  {c.city && ` · ${c.city}`} · {c.phone ?? '—'}
-                </span>
-              </span>
-              <Badge tone={PRESENCE_TONE[c.presence as WorkerPresence] ?? 'neutral'}>
-                {PRESENCE_LABEL[c.presence as WorkerPresence] ?? c.presence}
-              </Badge>
+      {confirming && chosen ? (
+        <div className="rounded-md border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700">
+          <p>
+            Give booking <span className="font-mono">{`#${booking.id.slice(0, 8)}`}</span> to{' '}
+            <span className="font-semibold text-gray-900">{chosen.name ?? 'Unnamed worker'}</span>
+            {` (${chosen.distanceKm} km away)`} instead of{' '}
+            <span className="font-semibold text-gray-900">{booking.worker.name ?? 'the current worker'}</span>?
+          </p>
+          <p className="mt-2 text-xs text-gray-500">Reason: {reason.trim()}</p>
+          <p className="mt-2 text-xs text-gray-500">
+            The customer and the new worker are notified. The previous assignment stays in the history.
+          </p>
+          <button
+            type="button"
+            className="mt-3 text-xs font-medium text-[#1F6F5F] hover:underline"
+            onClick={() => setConfirming(false)}
+            disabled={submitting}
+          >
+            Change selection
+          </button>
+        </div>
+      ) : (
+        <>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-gray-700">
+              Eligible workers: same category, active and verified, in the service area, free at this time
             </label>
-          ))
-        )}
-      </div>
+            <Input
+              placeholder="Search by name or phone"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
 
-      <ReasonField value={reason} onChange={setReason} />
+          <div className="max-h-56 overflow-y-auto rounded-md border border-gray-200">
+            {listError ? (
+              <p className="p-4 text-center text-sm text-red-600">Couldn&apos;t load eligible workers.</p>
+            ) : isLoading && candidates.length === 0 ? (
+              <div className="flex flex-col gap-2 p-2">
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className="h-10 animate-pulse rounded bg-gray-100" />
+                ))}
+              </div>
+            ) : candidates.length === 0 ? (
+              <p className="p-4 text-center text-sm text-gray-400">
+                No eligible worker is free for this booking. Cancel it, or try again later.
+              </p>
+            ) : (
+              candidates.map((c) => (
+                <label
+                  key={c.id}
+                  className={`flex cursor-pointer items-center gap-2 border-b border-gray-100 p-2.5 text-sm last:border-0 ${
+                    selected === c.id ? 'bg-[#1F6F5F]/5' : 'hover:bg-gray-50'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="reassign-worker"
+                    className="accent-[#1F6F5F]"
+                    checked={selected === c.id}
+                    onChange={() => setSelected(c.id)}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="font-medium text-gray-900">{c.name ?? 'Unnamed'}</span>
+                    <span className="block text-xs text-gray-400">
+                      {c.totalReviews > 0 ? `★ ${c.avgRating.toFixed(1)} (${c.totalReviews})` : 'No reviews'}
+                      {` · ${c.distanceKm} km`}
+                      {c.city && ` · ${c.city}`} · {c.phone ?? '—'}
+                    </span>
+                  </span>
+                  {c.isCurrentWorker ? (
+                    <Badge tone="warning">Current worker</Badge>
+                  ) : c.previouslyAssigned ? (
+                    <Badge tone="neutral">Offered before</Badge>
+                  ) : null}
+                  {c.isOnJob && <Badge tone="info">On a job</Badge>}
+                </label>
+              ))
+            )}
+          </div>
+
+          <ReasonField value={reason} onChange={setReason} />
+        </>
+      )}
     </Modal>
   )
 }

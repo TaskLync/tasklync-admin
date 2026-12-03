@@ -101,6 +101,11 @@ export interface PricingConfig {
   demandThreshold: number
   demandMultiplier: number
   offPeakMultiplier: number
+  /**
+   * Whether demand surge is switched on in booking-service (its DEMAND_SURGE_ENABLED env setting).
+   * null = booking-service could not be asked. Read-only: the threshold / multiplier above are only applied when true.
+   */
+  demandSurgeEnabled?: boolean | null
   version: number
   effectiveFrom: string
   updatedAt: string

@@ -8,6 +8,7 @@ import { useBookingDetail } from '@/hooks/useBookings'
 import BookingHeader from '@/components/bookings/BookingHeader'
 import BookingSummary from '@/components/bookings/BookingSummary'
 import BookingStatusTimeline from '@/components/bookings/BookingStatusTimeline'
+import BookingAssignmentHistory from '@/components/bookings/BookingAssignmentHistory'
 import BookingChat from '@/components/bookings/BookingChat'
 import BookingLocation from '@/components/bookings/BookingLocation'
 import BookingAdminActions from '@/components/bookings/BookingAdminActions'
@@ -50,6 +51,7 @@ export default function BookingDetailPage({ params }: { params: Promise<{ bookin
           <div className="flex flex-col gap-4 lg:col-span-2">
             <BookingSummary booking={booking} />
             <BookingStatusTimeline booking={booking} />
+            <BookingAssignmentHistory bookingId={booking.id} />
             <BookingChat booking={booking} />
             <BookingLocation booking={booking} />
           </div>

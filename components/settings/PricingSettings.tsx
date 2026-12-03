@@ -290,8 +290,28 @@ export default function PricingSettings() {
         </Section>
 
         <div className="rounded-lg border border-gray-200 p-4">
-          <h3 className="text-sm font-semibold text-gray-900">Demand surge</h3>
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-gray-900">Demand surge</h3>
+            <span
+              className={`rounded px-2 py-0.5 text-xs font-medium ${
+                config.demandSurgeEnabled === true
+                  ? 'bg-amber-100 text-amber-800'
+                  : config.demandSurgeEnabled === false
+                    ? 'bg-gray-100 text-gray-600'
+                    : 'bg-red-50 text-red-700'
+              }`}
+            >
+              {config.demandSurgeEnabled === true ? 'On' : config.demandSurgeEnabled === false ? 'Off' : 'Status unknown'}
+            </span>
+          </div>
+          <p className="mt-0.5 text-xs text-gray-500">
+            {config.demandSurgeEnabled === true
+              ? 'Customers pay the multiplier below when fewer workers than the threshold are nearby.'
+              : config.demandSurgeEnabled === false
+                ? 'Switched off in booking-service (DEMAND_SURGE_ENABLED=false). No customer is charged surge; the values below are kept for later.'
+                : 'Could not reach booking-service to check. Surge is charged only if DEMAND_SURGE_ENABLED=true there.'}
+          </p>
+          <div className={`mt-3 grid gap-3 sm:grid-cols-3 ${config.demandSurgeEnabled === true ? '' : 'opacity-60'}`}>
             <NumberField label="Applies under (workers)" value={form.demandThreshold} onChange={(v) => set({ demandThreshold: v })} />
             <NumberField label="Multiplier" value={form.demandMultiplier} onChange={(v) => set({ demandMultiplier: v })} hint="1.2 = +20%" />
             <NumberField label="Off-peak multiplier" value={form.offPeakMultiplier} onChange={(v) => set({ offPeakMultiplier: v })} hint="Stored, not applied yet" />

@@ -43,7 +43,7 @@ export async function GET(
             WHERE x.user_id = b.user_id
               AND x.status::text IN ('COMPLETED','AUTO_COMPLETED')) AS user_completed_bookings,
          fn_user_status(u.is_active, u.deleted_at, u.banned_at, u.suspended_until) AS user_status,
-         w.id AS worker_id, w.name AS worker_name, w.phone AS worker_phone,
+         b.worker_id AS worker_id, w.name AS worker_name, w.phone AS worker_phone,
          w.avatar_url AS worker_avatar, w.avg_rating, w.total_reviews, w.city AS worker_city,
          lower(w.verification_status::text) AS worker_verification,
          ${STATUS_SQL}   AS worker_status,

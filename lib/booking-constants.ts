@@ -13,6 +13,7 @@ export const BOOKING_STATUSES = [
   'REFUNDED',
   'RESOLVED',
   'CANCELLED',
+  'EXPIRED',
 ] as const
 
 export type BookingStatus = (typeof BOOKING_STATUSES)[number]
@@ -29,11 +30,19 @@ export const STATUS_LABEL: Record<BookingStatus, string> = {
   REFUNDED: 'Refunded',
   RESOLVED: 'Resolved',
   CANCELLED: 'Cancelled',
+  EXPIRED: 'Expired (no response)',
 }
+
+/**
+ * The worker did not take the job (declined or never answered). booking-service never reassigns these on its
+ * own: they wait here until an admin assigns another worker or cancels.
+ */
+export const NEEDS_ASSIGNMENT: BookingStatus[] = ['EXPIRED', 'REJECTED']
 
 // ---------- Kanban ----------
 
 export const BOARD_COLUMNS = [
+  'needs_assignment',
   'pending',
   'accepted',
   'in_progress',
@@ -45,6 +54,7 @@ export const BOARD_COLUMNS = [
 export type BoardColumn = (typeof BOARD_COLUMNS)[number]
 
 export const BOARD_COLUMN_LABEL: Record<BoardColumn, string> = {
+  needs_assignment: 'Needs assignment',
   pending: 'Pending',
   accepted: 'Accepted',
   in_progress: 'In progress',
@@ -54,12 +64,13 @@ export const BOARD_COLUMN_LABEL: Record<BoardColumn, string> = {
 }
 
 export const BOARD_COLUMN_HINT: Record<BoardColumn, string> = {
+  needs_assignment: 'Worker declined or did not respond. Assign someone or cancel. Oldest first.',
   pending: 'Waiting for the worker. Oldest first.',
   accepted: 'Confirmed, not started yet.',
   in_progress: 'Job is running.',
   completed_by_worker: 'Waiting for the customer to confirm (auto-completes after 24h).',
   completed: 'Completed and auto-completed, last 7 days.',
-  cancelled_disputed: 'Cancelled, rejected, disputed or refunded, last 7 days.',
+  cancelled_disputed: 'Cancelled, disputed or refunded, last 7 days.',
 }
 
 /** Completed + cancelled/disputed columns only show bookings updated in this window. */
@@ -73,7 +84,7 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number]
 
 // ---------- Admin action rules (the server enforces the same rules) ----------
 
-export const CANCELLABLE_BY_ADMIN: BookingStatus[] = ['PENDING', 'ACCEPTED', 'IN_PROGRESS']
+export const CANCELLABLE_BY_ADMIN: BookingStatus[] = ['PENDING', 'ACCEPTED', 'IN_PROGRESS', 'EXPIRED', 'REJECTED']
 
 /**
  * Forward-only. booking-service enqueues the 24h auto-complete job itself,
@@ -89,7 +100,8 @@ export const OVERRIDE_TARGETS: Partial<Record<BookingStatus, BookingStatus[]>> =
 /** booking-service state machine only allows ->DISPUTED from COMPLETED_BY_WORKER. */
 export const ESCALATABLE: BookingStatus[] = ['COMPLETED_BY_WORKER']
 
-export const REASSIGNABLE: BookingStatus[] = ['PENDING', 'ACCEPTED']
+/** Same list as booking-service ADMIN_REASSIGNABLE; the server enforces it. */
+export const REASSIGNABLE: BookingStatus[] = ['PENDING', 'ACCEPTED', 'EXPIRED', 'REJECTED']
 
 /** Maps a status to the Kafka event booking-service would have produced. */
 export const STATUS_EVENT: Partial<Record<BookingStatus, string>> = {
@@ -103,14 +115,14 @@ export const STATUS_EVENT: Partial<Record<BookingStatus, string>> = {
 /**
  * COD: nothing is prepaid, so this is the share of the platform fee that is WAIVED.
  * Refund matrix from the booking-service doc (section 7):
- * PENDING 100% | ACCEPTED >24h 90% | ACCEPTED <24h 50% | IN_PROGRESS 0%
+ * PENDING 100% | EXPIRED / REJECTED 100% (no worker ever took it) | ACCEPTED >24h 90% | ACCEPTED <24h 50% | IN_PROGRESS 0%
  */
 export function standardRefundPercent(
   status: BookingStatus,
   scheduledAt: string | Date,
   now: Date = new Date()
 ): number {
-  if (status === 'PENDING') return 100
+  if (status === 'PENDING' || status === 'EXPIRED' || status === 'REJECTED') return 100
   if (status === 'ACCEPTED') {
     const hoursUntil = (new Date(scheduledAt).getTime() - now.getTime()) / 3_600_000
     return hoursUntil > 24 ? 90 : 50

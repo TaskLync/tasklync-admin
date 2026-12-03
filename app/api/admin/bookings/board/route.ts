@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
   // The board columns ARE the statuses, so the status filter is ignored here.
   const { where, params } = buildBookingWhere(req.nextUrl.searchParams, { ignoreStatus: true })
   where.push(
-    `(b.status::text IN ('PENDING','ACCEPTED','IN_PROGRESS','COMPLETED_BY_WORKER')
+    `(b.status::text IN ('EXPIRED','REJECTED','PENDING','ACCEPTED','IN_PROGRESS','COMPLETED_BY_WORKER')
       OR b.updated_at >= now() - interval '${BOARD_TERMINAL_DAYS} days')`
   )
 

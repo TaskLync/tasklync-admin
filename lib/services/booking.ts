@@ -14,7 +14,41 @@ const target = (): ServiceTarget => ({
 
 const who = (a: AdminIdentity) => ({ admin_id: a.id, admin_email: a.email })
 
+export interface ServiceReassignCandidate {
+  id: string
+  name: string | null
+  phone: string | null
+  city: string | null
+  avg_rating: number
+  total_reviews: number
+  provider_type: string
+  is_on_job: boolean
+  last_seen_at: string | null
+  distance_km: number
+  previously_assigned: boolean
+  is_current_worker: boolean
+}
+
+export interface ServiceAssignmentRow {
+  id: string
+  worker_id: string
+  worker_name: string | null
+  assigned_at: string
+  assigned_by_type: 'CUSTOMER' | 'ADMIN' | 'SYSTEM'
+  assigned_by_label: string | null
+  reason: string | null
+  response_deadline: string | null
+  outcome: 'ACCEPTED' | 'REJECTED' | 'EXPIRED' | 'WITHDRAWN' | null
+  outcome_at: string | null
+  unassigned_at: string | null
+  unassign_reason: string | null
+  is_backfilled: boolean
+}
+
 export const bookingSvc = {
+  /** Pricing switches set in booking-service's environment (read-only here). Short timeout: display only. */
+  pricingStatus: () =>
+    callService<{ demand_surge_enabled: boolean }>(target(), 'GET', '/internal/admin/pricing-status', { timeoutMs: 3_000 }),
   cancel: (bookingId: string, admin: AdminIdentity, input: { reason: string; refundPercent: number }) =>
     callService<{ refund_amount: number; refund_percentage: number }>(
       target(), 'POST', `/internal/admin/bookings/${bookingId}/cancel`,
@@ -26,10 +60,33 @@ export const bookingSvc = {
       body: { ...who(admin), to_status: input.toStatus, reason: input.reason },
     }),
 
-  reassign: (bookingId: string, admin: AdminIdentity, input: { newWorkerId: string; reason: string }) =>
-    callService(target(), 'POST', `/internal/admin/bookings/${bookingId}/reassign`, {
-      body: { ...who(admin), new_worker_id: input.newWorkerId, reason: input.reason },
-    }),
+  /**
+   * expectedWorkerId = the worker the admin saw on the booking: booking-service refuses (409 BOOKING_CHANGED)
+   * if someone else changed it meanwhile. requestKey makes a double submit / retry a no-op.
+   */
+  reassign: (
+    bookingId: string,
+    admin: AdminIdentity,
+    input: { newWorkerId: string; reason: string; expectedWorkerId: string; requestKey?: string }
+  ) =>
+    callService<{ id: string; status: string; worker_id: string; expires_at: string }>(
+      target(), 'POST', `/internal/admin/bookings/${bookingId}/reassign`, {
+        body: {
+          ...who(admin),
+          new_worker_id: input.newWorkerId,
+          reason: input.reason,
+          expected_worker_id: input.expectedWorkerId,
+          request_key: input.requestKey,
+        },
+      }),
+
+  /** Workers this booking may be given to. The eligibility rules live in booking-service only. */
+  reassignCandidates: (bookingId: string, query: { search?: string; limit?: number }) =>
+    callService<{ booking_status: string; category_id: string; candidates: ServiceReassignCandidate[] }>(
+      target(), 'GET', `/internal/admin/bookings/${bookingId}/reassign-candidates`, { query }),
+
+  assignments: (bookingId: string) =>
+    callService<ServiceAssignmentRow[]>(target(), 'GET', `/internal/admin/bookings/${bookingId}/assignments`),
 
   escalate: (bookingId: string, admin: AdminIdentity, reason: string) =>
     callService<{ id: string }>(target(), 'POST', `/internal/admin/bookings/${bookingId}/escalate`, {

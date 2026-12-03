@@ -26,6 +26,8 @@ export interface BookingListItem {
   /** Proxy for "time in current status" */
   updatedAt: string
   startedAt: string | null
+  /** Worker's accept/reject deadline (set by booking-service from its RESPONSE_WINDOW_* settings) */
+  expiresAt: string | null
   paymentStatus: PaymentStatus
   hasDispute: boolean
 }
@@ -248,6 +250,7 @@ export interface BookingNote {
   createdAt: string
 }
 
+/** A worker booking-service says this booking may be given to (every eligibility rule applied server-side). */
 export interface ReassignCandidate {
   id: string
   name: string | null
@@ -255,5 +258,29 @@ export interface ReassignCandidate {
   city: string | null
   avgRating: number
   totalReviews: number
-  presence: string
+  providerType: string
+  isOnJob: boolean
+  lastSeenAt: string | null
+  distanceKm: number
+  /** Offered this booking before (declined, let it expire, or was replaced). */
+  previouslyAssigned: boolean
+  /** The booking's current worker, listed only after they declined / let it expire. */
+  isCurrentWorker: boolean
+}
+
+/** One offer of the booking to a worker (booking-service booking_worker_assignments). */
+export interface BookingAssignmentRow {
+  id: string
+  workerId: string
+  workerName: string | null
+  assignedAt: string
+  assignedByType: 'CUSTOMER' | 'ADMIN' | 'SYSTEM'
+  assignedByLabel: string | null
+  reason: string | null
+  responseDeadline: string | null
+  outcome: 'ACCEPTED' | 'REJECTED' | 'EXPIRED' | 'WITHDRAWN' | null
+  outcomeAt: string | null
+  unassignedAt: string | null
+  unassignReason: string | null
+  isBackfilled: boolean
 }

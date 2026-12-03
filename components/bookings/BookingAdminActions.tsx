@@ -2,7 +2,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { useSWRConfig } from 'swr'
 import { toast } from 'sonner'
 import { Card } from '@/components/ui/Card'
@@ -10,6 +9,7 @@ import { Button } from '@/components/ui/Button'
 import {
   CANCELLABLE_BY_ADMIN,
   ESCALATABLE,
+  NEEDS_ASSIGNMENT,
   OVERRIDE_TARGETS,
   REASSIGNABLE,
 } from '@/lib/booking-constants'
@@ -25,7 +25,6 @@ import type { BookingDetail } from '@/types/booking'
 type DialogKind = 'cancel' | 'override' | 'reassign' | 'escalate' | null
 
 export default function BookingAdminActions({ booking }: { booking: BookingDetail }) {
-  const router = useRouter()
   const { mutate } = useSWRConfig()
   const [dialog, setDialog] = useState<DialogKind>(null)
 
@@ -57,6 +56,15 @@ export default function BookingAdminActions({ booking }: { booking: BookingDetai
         Admin Actions
       </h2>
 
+      {NEEDS_ASSIGNMENT.includes(booking.status) && (
+        <div className="mb-3 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          {booking.status === 'EXPIRED'
+            ? 'The worker did not respond in time.'
+            : 'The worker declined this booking.'}{' '}
+          It will not be reassigned automatically: assign another worker or cancel it.
+        </div>
+      )}
+
       {!anyPermission && (
         <p className="text-sm text-gray-500">You have view-only access to bookings.</p>
       )}
@@ -74,7 +82,7 @@ export default function BookingAdminActions({ booking }: { booking: BookingDetai
         )}
         {canReassign && (
           <Button variant="secondary" onClick={() => setDialog('reassign')}>
-            Reassign worker
+            {NEEDS_ASSIGNMENT.includes(booking.status) ? 'Assign worker' : 'Reassign worker'}
           </Button>
         )}
         {canOverride && (
@@ -113,10 +121,10 @@ export default function BookingAdminActions({ booking }: { booking: BookingDetai
         open={dialog === 'reassign'}
         booking={booking}
         onClose={close}
-        onDone={(result?: { newBookingId?: string }) => {
-          toast.success('Booking reassigned')
+        onDone={() => {
+          // Same booking id: only its worker / status / deadline changed.
+          toast.success('Worker assigned. They have been notified and must accept within the response window.')
           refreshAll()
-          if (result?.newBookingId) router.push(`/bookings/${result.newBookingId}`)
         }}
       />
 

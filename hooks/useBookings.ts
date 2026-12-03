@@ -14,6 +14,7 @@ import type {
   BookingNote,
   BookingPaymentData,
   BookingTimeline,
+  BookingAssignmentRow,
   ReassignCandidate,
 } from '@/types/booking'
 
@@ -169,6 +170,15 @@ export function useReassignCandidates(bookingId: string, search: string, enabled
   return { candidates: data?.data ?? [], isLoading, error }
 }
 
+/** Every worker this booking was offered to (booking-service history), oldest first. */
+export function useBookingAssignments(bookingId: string) {
+  const { data, error, isLoading, mutate } = useSWR<{ data: BookingAssignmentRow[] }>(
+    bookingId ? `/api/admin/bookings/${bookingId}/assignments` : null,
+    fetcher
+  )
+  return { assignments: data?.data ?? [], isLoading, error, mutate }
+}
+
 // --- Mutations ---
 
 async function send(method: 'POST' | 'PATCH', url: string, body?: object) {
@@ -187,10 +197,19 @@ export const bookingActions = {
     send('POST', `/api/admin/bookings/${bookingId}/actions/cancel`, input),
   overrideStatus: (bookingId: string, input: { toStatus: BookingStatus; reason: string }) =>
     send('POST', `/api/admin/bookings/${bookingId}/actions/override-status`, input),
-  reassign: (bookingId: string, input: { newWorkerId: string; reason: string }) =>
+  /**
+   * expectedWorkerId: the worker shown on screen (a concurrent change by another admin is refused).
+   * requestKey: one per confirmed submit, so a double click or retry is applied once.
+   */
+  reassign: (
+    bookingId: string,
+    input: { newWorkerId: string; reason: string; expectedWorkerId: string; requestKey: string }
+  ) =>
     send('POST', `/api/admin/bookings/${bookingId}/actions/reassign`, input) as Promise<{
       ok: boolean
-      newBookingId: string
+      bookingId: string
+      status: BookingStatus
+      workerId: string
     }>,
   escalate: (bookingId: string, input: { reason: string }) =>
     send('POST', `/api/admin/bookings/${bookingId}/actions/escalate`, input),

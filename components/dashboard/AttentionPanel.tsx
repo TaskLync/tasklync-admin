@@ -60,6 +60,16 @@ export function AttentionPanel() {
 function buildRows(data: NonNullable<ReturnType<typeof useNeedsAttention>['data']>): Row[] {
   const rows: Row[] = []
 
+  if (data.needsAssignment && data.needsAssignment.total > 0) {
+    const n = data.needsAssignment.total
+    rows.push({
+      key: 'needs-assignment',
+      label: `${n} booking${n > 1 ? 's' : ''} without a worker (declined / no response): assign or cancel`,
+      href: '/bookings',
+      severity: 'danger',
+    })
+  }
+
   if (data.staleDisputes.length) {
     rows.push({
       key: 'disputes',
@@ -87,7 +97,7 @@ function buildRows(data: NonNullable<ReturnType<typeof useNeedsAttention>['data'
   if (data.stuckPendingBookings.length) {
     rows.push({
       key: 'bookings',
-      label: `${data.stuckPendingBookings.length} booking${data.stuckPendingBookings.length > 1 ? 's' : ''} stuck in Pending 30min+`,
+      label: `${data.stuckPendingBookings.length} booking${data.stuckPendingBookings.length > 1 ? 's' : ''} past the worker's response deadline`,
       href: '/bookings?status=PENDING',
       severity: 'warning',
     })

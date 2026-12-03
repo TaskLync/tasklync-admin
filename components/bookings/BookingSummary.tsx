@@ -83,7 +83,8 @@ export default function BookingSummary({ booking }: { booking: BookingDetail }) 
             {formatPkr(baseTotal, cur)}
           </Row>
           <Row label="Urgency multiplier">× {p.urgencyMultiplier}</Row>
-          <Row label="Demand multiplier">× {p.demandMultiplier}</Row>
+          {/* Demand surge is normally switched off; show the line only for a booking that was actually surged. */}
+          {p.demandMultiplier !== 1 && <Row label="Demand surge">× {p.demandMultiplier}</Row>}
           <Row label="Time-of-day multiplier">× {p.timeOfDayMultiplier}</Row>
           {p.discountAmount > 0 && (
             <>

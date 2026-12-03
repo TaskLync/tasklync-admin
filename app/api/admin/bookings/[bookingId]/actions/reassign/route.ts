@@ -1,13 +1,17 @@
 // app/api/admin/bookings/[bookingId]/actions/reassign/route.ts
+//
+// Manual reassignment: the admin explicitly picked the worker and confirmed. booking-service is authoritative
+// for every rule (state, eligibility, concurrency, idempotency); this route adds RBAC, input checks and the
+// admin audit log. Nothing in the platform reassigns a booking without this call.
 import { NextRequest, NextResponse } from 'next/server'
-import { db } from '@/lib/db'
 import { requirePermission } from '@/lib/rbac-guard'
 import { logAdminAction, getClientIp } from '@/lib/audit'
 import { isUuid } from '@/lib/workers-api'
-import { REASSIGNABLE, STATUS_LABEL, type BookingStatus } from '@/lib/booking-constants'
 import { bookingNotFound } from '@/lib/bookings-api'
 import { bookingSvc } from '@/lib/services/booking'
 import { serviceErrorResponse } from '@/lib/internal-client'
+
+const REQUEST_KEY_RE = /^[A-Za-z0-9_-]{8,100}$/
 
 export async function POST(
   req: NextRequest,
@@ -22,27 +26,20 @@ export async function POST(
   const body = await req.json().catch(() => ({}))
   const reason = String(body.reason ?? '').trim()
   const newWorkerId = String(body.newWorkerId ?? '')
+  const expectedWorkerId = String(body.expectedWorkerId ?? '')
+  const requestKey = typeof body.requestKey === 'string' && REQUEST_KEY_RE.test(body.requestKey) ? body.requestKey : undefined
 
-  if (!reason) return NextResponse.json({ error: 'A reason is required' }, { status: 400 })
+  if (reason.length < 3) return NextResponse.json({ error: 'A reason is required' }, { status: 400 })
+  if (reason.length > 500) return NextResponse.json({ error: 'Keep the reason under 500 characters' }, { status: 400 })
   if (!isUuid(newWorkerId)) return NextResponse.json({ error: 'Pick a worker to reassign to' }, { status: 400 })
+  if (!isUuid(expectedWorkerId)) {
+    return NextResponse.json({ error: 'Reload the booking and try again' }, { status: 400 })
+  }
 
   const admin = { id: guard.admin.adminId, email: guard.admin.adminEmail }
 
   try {
-    const cur = await db.query(
-      `SELECT status::text AS status, worker_id FROM bookings WHERE id = $1`,
-      [bookingId]
-    )
-    if (cur.rows.length === 0) return bookingNotFound()
-    const status = cur.rows[0].status as BookingStatus
-    if (!REASSIGNABLE.includes(status)) {
-      return NextResponse.json(
-        { error: `A ${STATUS_LABEL[status].toLowerCase()} booking can't be reassigned.` },
-        { status: 422 }
-      )
-    }
-
-    await bookingSvc.reassign(bookingId, admin, { newWorkerId, reason })
+    const out = await bookingSvc.reassign(bookingId, admin, { newWorkerId, reason, expectedWorkerId, requestKey })
 
     await logAdminAction({
       adminId: admin.id,
@@ -50,14 +47,14 @@ export async function POST(
       action: 'booking.reassigned',
       resourceType: 'booking',
       resourceId: bookingId,
-      oldValue: { workerId: cur.rows[0].worker_id, status },
-      newValue: { workerId: newWorkerId, status: 'PENDING' },
+      oldValue: { workerId: expectedWorkerId },
+      newValue: { workerId: newWorkerId, status: out?.status ?? 'PENDING', expiresAt: out?.expires_at ?? null },
       notes: reason,
       ip: getClientIp(req),
       userAgent: req.headers.get('user-agent') ?? undefined,
     })
 
-    return NextResponse.json({ ok: true, newBookingId: bookingId })
+    return NextResponse.json({ ok: true, bookingId, status: out?.status, workerId: out?.worker_id })
   } catch (err) {
     return serviceErrorResponse(err, '[POST booking reassign]')
   }

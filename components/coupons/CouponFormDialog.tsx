@@ -101,7 +101,7 @@ export default function CouponFormDialog({ onClose, onSaved }: { onClose: () => 
           </div>
           <Input label={f.discountType === 'PERCENT' ? `Percent (max ${MAX_PERCENT})` : `Amount (max PKR ${MAX_FIXED_PKR})`} type="number" value={f.discountValue} onChange={(e) => set('discountValue', e.target.value)} />
           <Input label={mode === 'batch' ? 'Max discount per code (PKR, required)' : 'Max discount (PKR, optional)'} type="number" value={f.maxDiscount} onChange={(e) => set('maxDiscount', e.target.value)} />
-          <Input label="Minimum job amount (PKR)" type="number" value={f.minBooking} onChange={(e) => set('minBooking', e.target.value)} />
+          <Input label="Minimum job amount (PKR)" type="number" value={f.minBooking} onChange={(e) => set('minBooking', e.target.value)} helperText="Service amount, before platform fee and tax" />
           <Input label="Categories (ids, comma separated, empty = all)" value={f.categories} onChange={(e) => set('categories', e.target.value)} />
           <Input label="Starts" type="datetime-local" value={f.startsAt} onChange={(e) => set('startsAt', e.target.value)} />
           <Input label="Ends" type="datetime-local" value={f.endsAt} onChange={(e) => set('endsAt', e.target.value)} />
@@ -118,7 +118,7 @@ export default function CouponFormDialog({ onClose, onSaved }: { onClose: () => 
           First booking only
         </label>
         <p className="mt-3 rounded-md bg-gray-50 px-3 py-2 text-xs text-gray-600">
-          Until subsidy mode is enabled in booking-service, a discount is capped at the platform take (about 10 percent of the job value). The worker is always paid in full.
+          Until subsidy mode is enabled in booking-service (COUPON_PLATFORM_SUBSIDY_ENABLED), a discount is capped at the platform take on each job: the customer fee plus the worker commission from Pricing settings. If both are switched off, the take is 0 and customers are told this coupon can't be used on their booking. The worker is always paid in full.
         </p>
 
         {error && <p className="mt-3 text-xs text-red-600">{error}</p>}

@@ -6,6 +6,17 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requirePermission } from '@/lib/rbac-guard'
 import { logAdminAction, getClientIp } from '@/lib/audit'
+import { bookingSvc } from '@/lib/services/booking'
+
+/** booking-service decides from its own env whether demand surge exists; null when it cannot be reached. */
+async function demandSurgeEnabled(): Promise<boolean | null> {
+  try {
+    const s = await bookingSvc.pricingStatus()
+    return typeof s?.demand_surge_enabled === 'boolean' ? s.demand_surge_enabled : null
+  } catch {
+    return null
+  }
+}
 
 const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN)
 const between = (n: number, lo: number, hi: number) => Number.isFinite(n) && n >= lo && n <= hi
@@ -47,9 +58,12 @@ export async function GET() {
   const guard = await requirePermission('settings:view')
   if (!guard.ok) return guard.response
 
-  const { rows } = await db.query(`SELECT * FROM platform_pricing_config WHERE id = TRUE`)
+  const [{ rows }, surge] = await Promise.all([
+    db.query(`SELECT * FROM platform_pricing_config WHERE id = TRUE`),
+    demandSurgeEnabled(),
+  ])
   if (rows.length === 0) return NextResponse.json({ error: 'Pricing config row is missing' }, { status: 404 })
-  return NextResponse.json(toJson(rows[0]))
+  return NextResponse.json({ ...toJson(rows[0]), demandSurgeEnabled: surge })
 }
 
 export async function PATCH(req: NextRequest) {
