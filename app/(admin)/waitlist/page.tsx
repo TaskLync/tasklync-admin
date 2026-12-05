@@ -11,7 +11,7 @@ export default function WaitlistPage() {
       <div>
         <h1 className="text-lg font-semibold text-gray-900">Waitlist</h1>
         <p className="text-sm text-gray-500">
-          Pre launch signups, growth, traffic sources, and device breakdown of TaskLync website.
+          Pre launch signups (history). The website waitlist closed at launch, so no new signups arrive; use this page to contact waitlisted people.
         </p>
       </div>
 

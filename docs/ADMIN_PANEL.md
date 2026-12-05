@@ -1392,6 +1392,19 @@ SELECT to_regclass('admin_trusted_devices') AS m015, to_regclass('review_admin_n
 
 ## 22. Changelog
 
+
+### v1.4.0: Website launch tools (December 2026)
+**Added**
+- **Website** page (`/website`): app store links for the Customer and Worker apps (official store hosts only) and launch messaging. SUPER_ADMIN edits, OPS views.
+- **Forms** module (`/forms`): create and edit forms, fields, dropdown options, validation, activation. SUPER_ADMIN manages.
+- **Support Inbox** (`/support`) and **Careers** (`/careers`): every website submission is stored in `form_submissions`; search, filters, statuses, internal notes, archive, CSV export (audited), reply by email.
+- Migration `020_site_forms.sql` (tables `site_settings`, `forms`, `form_fields`, `form_submissions`, `form_submission_notes`; seeds the contact forms and a founding-team careers form). Shared with the website.
+- 10 permissions: `site:view`, `site:edit`, `forms:view`, `forms:manage`, `support:view`, `support:manage`, `support:export`, `careers:view`, `careers:manage`, `careers:export`.
+- 8 route files under `/api/admin/{site-settings,forms,submissions}`.
+- Audit actions: `site_settings.updated`, `form.created`, `form.updated`, `form.activated`, `form.deactivated`, `submission.status_changed`, `submission.archived`, `submission.unarchived`, `submission.note_added`, `submissions.exported`.
+**Changed**
+- Waitlist page text only (the table and page are unchanged).
+
 ### v1.3.1: Ranking explain, "Why this rank?" (November 2026)
 
 **Added**

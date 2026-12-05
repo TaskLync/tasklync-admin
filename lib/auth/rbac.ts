@@ -102,6 +102,24 @@ export const PERMISSIONS: Record<string, AdminRole[]> = {
   // Banner font library (Settings → Brand & Typography). Fonts are files the customer app downloads.
   'fonts:view': ['SUPER_ADMIN', 'OPS', 'FINANCE', 'SUPPORT'],
   'fonts:manage': ['SUPER_ADMIN', 'OPS'],         // upload, rename, activate, deactivate, delete
+
+  // Website management (app store links, launch messaging). Store links are public: SUPER_ADMIN edits only.
+  'site:view': ['SUPER_ADMIN', 'OPS'],
+  'site:edit': ['SUPER_ADMIN'],
+
+  // Dynamic forms (definitions, fields, activation)
+  'forms:view': ['SUPER_ADMIN', 'OPS'],
+  'forms:manage': ['SUPER_ADMIN'],
+
+  // Support Inbox (support + enquiry forms)
+  'support:view': ['SUPER_ADMIN', 'OPS', 'SUPPORT'],
+  'support:manage': ['SUPER_ADMIN', 'OPS', 'SUPPORT'], // status, notes, archive
+  'support:export': ['SUPER_ADMIN', 'OPS'],
+
+  // Careers (candidate data is personal: export is SUPER_ADMIN only)
+  'careers:view': ['SUPER_ADMIN', 'OPS'],
+  'careers:manage': ['SUPER_ADMIN', 'OPS'],
+  'careers:export': ['SUPER_ADMIN'],
 }
 
 // Path prefix -> permission, used by middleware.ts. Order matters (find() + startsWith): specific before general.
@@ -125,6 +143,10 @@ export const ROUTE_PERMISSIONS: { prefix: string; permission: string }[] = [
   { prefix: '/promotions', permission: 'promotions:view' },
   { prefix: '/marketing/banners', permission: 'banners:view' },
   { prefix: '/waitlist', permission: 'waitlist:view' },
+  { prefix: '/website', permission: 'site:view' },
+  { prefix: '/forms', permission: 'forms:view' },
+  { prefix: '/support', permission: 'support:view' },
+  { prefix: '/careers', permission: 'careers:view' },
 ]
 
 export function hasPermission(role: AdminRole, permission: string): boolean {

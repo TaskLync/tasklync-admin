@@ -21,6 +21,10 @@ import {
   Tags,
   Settings,
   UserCog,
+  LifeBuoy,
+  Briefcase,
+  FileText,
+  Globe,
 } from 'lucide-react'
 import type { AdminRole } from '@/lib/auth/rbac'
 
@@ -84,6 +88,30 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Waitlist',
     href: '/waitlist',
     icon: ListPlus,
+    allowedRoles: ['SUPER_ADMIN', 'OPS'],
+  },
+  {
+    label: 'Support Inbox',
+    href: '/support',
+    icon: LifeBuoy,
+    allowedRoles: ['SUPER_ADMIN', 'OPS', 'SUPPORT'],
+  },
+  {
+    label: 'Careers',
+    href: '/careers',
+    icon: Briefcase,
+    allowedRoles: ['SUPER_ADMIN', 'OPS'],
+  },
+  {
+    label: 'Forms',
+    href: '/forms',
+    icon: FileText,
+    allowedRoles: ['SUPER_ADMIN', 'OPS'],
+  },
+  {
+    label: 'Website',
+    href: '/website',
+    icon: Globe,
     allowedRoles: ['SUPER_ADMIN', 'OPS'],
   },
   {

@@ -16,6 +16,8 @@ const GUARDS: { prefix: string; statics: string[] }[] = [
   { prefix: '/api/admin/banners/', statics: ['media', 'reorder', 'placements', 'targets'] },
   { prefix: '/api/admin/fonts/', statics: [] },
   { prefix: '/api/admin/ranking/overrides/', statics: [] },
+  { prefix: '/api/admin/forms/', statics: [] },
+  { prefix: '/api/admin/submissions/', statics: ['counts', 'export'] },
 ]
 
 /** true when the path has an id segment that is not a UUID. */
