@@ -7,12 +7,15 @@ import { ChevronsLeft, ChevronsRight, LogOut } from 'lucide-react'
 import { NAV_ITEMS } from '@/lib/nav-config'
 import { useSidebarStore } from '@/lib/store/useSidebarStore'
 import { useAdminSession } from '@/hooks/useAdminSession'
+import { useAttention } from '@/hooks/useAttention'
+import { NavBadge } from './NavBadge'
 import { cn } from '@/lib/cn'
 
 export function Sidebar() {
   const pathname = usePathname()
   const { collapsed, toggle } = useSidebarStore()
   const { admin, loading } = useAdminSession()
+  const { badges } = useAttention()
 
   const visibleItems = NAV_ITEMS.filter((item) =>
     admin ? item.allowedRoles.includes(admin.role) : false
@@ -70,7 +73,7 @@ export function Sidebar() {
                 href={item.href}
                 title={collapsed ? item.label : undefined}
                 className={cn(
-                  'flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors duration-150',
+                  'relative flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors duration-150',
                   active
                     ? 'bg-[#1F6F5F]/10 font-medium text-[#1F6F5F]'
                     : 'text-gray-600 hover:bg-gray-50'
@@ -78,6 +81,7 @@ export function Sidebar() {
               >
                 <Icon size={16} className="shrink-0" />
                 {!collapsed && <span className="truncate">{item.label}</span>}
+                <NavBadge badge={badges[item.href]} collapsed={collapsed} />
               </Link>
             )
           })}

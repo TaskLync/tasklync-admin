@@ -1,8 +1,8 @@
 // components/layout/Header.tsx
 'use client'
 
-import { Bell } from 'lucide-react'
 import { Breadcrumb } from './Breadcrumb'
+import { AttentionBell } from './AttentionBell'
 import { useAdminSession } from '@/hooks/useAdminSession'
 
 const ROLE_LABEL: Record<string, string> = {
@@ -28,12 +28,7 @@ export function Header() {
     <header className="flex h-14 shrink-0 items-center justify-between border-b border-gray-200 bg-white px-6">
       <Breadcrumb />
       <div className="flex items-center gap-3">
-        <button
-          title="Notifications"
-          className="cursor-pointer flex h-8 w-8 items-center justify-center rounded-md text-gray-500 transition-colors duration-150 hover:bg-gray-50"
-        >
-          <Bell size={16} />
-        </button>
+        <AttentionBell />
         <div className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm">
           <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gray-200 text-xs font-semibold text-gray-700">
             {initials}

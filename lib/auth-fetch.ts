@@ -1,6 +1,7 @@
 // lib/auth-fetch.ts  (client only)
 // Silent token refresh for EVERY same-origin /api/admin/* call, so none of your
 // existing hooks/mutations have to change. A 401 -> refresh once -> retry once.
+// Also announces successful admin actions, so live counts can refresh immediately.
 
 const LAST_KEY = 'admin_last_refresh'
 const EXCLUDED = [
@@ -9,6 +10,9 @@ const EXCLUDED = [
   '/api/admin/auth/logout',
   '/api/admin/auth/mfa/verify',
 ]
+
+/** Fired on window after any successful POST / PUT / PATCH / DELETE to /api/admin/*. */
+export const ADMIN_MUTATION_EVENT = 'tasklync:admin-mutation'
 
 let inFlight: Promise<boolean> | null = null
 
@@ -74,6 +78,14 @@ function shouldIntercept(url: string): boolean {
   }
 }
 
+function announceMutation(url: string, method: string, res: Response) {
+  if (!res.ok || method === 'GET' || method === 'HEAD') return
+  const { pathname } = new URL(url, window.location.origin)
+  // Marking as read is not an admin action; announcing it would refetch for nothing.
+  if (pathname.startsWith('/api/admin/attention') || pathname.startsWith('/api/admin/auth')) return
+  window.dispatchEvent(new Event(ADMIN_MUTATION_EVENT))
+}
+
 const FLAG = '__tasklyncAuthFetch'
 
 export function installFetchInterceptor() {
@@ -88,15 +100,20 @@ export function installFetchInterceptor() {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     if (!shouldIntercept(url)) return originalFetch(input, init)
 
+    const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase()
     const retryInput = input instanceof Request ? input.clone() : input
-    const res = await originalFetch(input, init)
-    if (res.status !== 401) return res
+    let res = await originalFetch(input, init)
 
-    const ok = await refreshSession()
-    if (!ok) {
-      redirectToLogin()
-      return res
+    if (res.status === 401) {
+      const ok = await refreshSession()
+      if (!ok) {
+        redirectToLogin()
+        return res
+      }
+      res = await originalFetch(retryInput, init)
     }
-    return originalFetch(retryInput, init)
+
+    announceMutation(url, method, res)
+    return res
   }) as typeof window.fetch
 }
